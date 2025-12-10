@@ -1,0 +1,173 @@
+/* Atur ulang dasar */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: sans-serif; /* Ganti dengan font yang Anda inginkan */
+}
+
+body {
+    background-color: #f0f0f5; /* Warna latar belakang halaman */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 20px;
+}
+
+/* Kontainer Utama Mirip Kartu */
+.login-container {
+    display: flex;
+    background-color: white;
+    border-radius: 20px; /* Sudut membulat */
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1); /* Bayangan lembut */
+    max-width: 1100px;
+    width: 100%;
+    overflow: hidden; /* Penting untuk radius */
+}
+
+/* --- Bagian Kiri (Form) --- */
+.login-form-area {
+    padding: 60px 80px;
+    width: 50%;
+}
+
+.logo {
+    font-size: 16px;
+    font-weight: bold;
+    margin-bottom: 50px;
+    color: #333;
+}
+
+h1 {
+    font-size: 38px;
+    font-weight: 800;
+    line-height: 1.2;
+    margin-bottom: 10px;
+    color: #333;
+}
+
+.subtitle {
+    color: #777;
+    margin-bottom: 40px;
+    font-size: 14px;
+}
+
+.login-form input[type="email"],
+.login-form input[type="password"] {
+    width: 100%;
+    padding: 15px;
+    margin-bottom: 20px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    font-size: 16px;
+    color: #333;
+    outline: none;
+}
+
+.login-form input[type="email"]:focus,
+.login-form input[type="password"]:focus {
+    border-color: #6c5ce7; /* Warna fokus */
+}
+
+.options {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 30px;
+    font-size: 14px;
+}
+
+.options label {
+    color: #777;
+    cursor: pointer;
+}
+
+.forgot-password {
+    color: #777;
+    text-decoration: none;
+}
+
+.forgot-password:hover {
+    text-decoration: underline;
+    color: #6c5ce7;
+}
+
+.sign-in-btn {
+    width: 100%;
+    padding: 15px;
+    background-color: #6c5ce7; /* Warna ungu utama */
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.3s;
+}
+
+.sign-in-btn:hover {
+    background-color: #5a4bcf;
+}
+
+.signup-link {
+    text-align: center;
+    margin-top: 50px;
+    font-size: 14px;
+    color: #777;
+}
+
+.signup-link a {
+    color: #6c5ce7;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+.signup-link a:hover {
+    text-decoration: underline;
+}
+
+.illustration-area {
+    width: 50%;
+    background: linear-gradient(135deg, #a29bfe, #6c5ce7); 
+    position: relative;
+    display: flex;
+    justify-content: center; 
+    align-items: center;     
+    overflow: hidden; 
+    padding: 0; 
+    min-height: 400px; 
+    border-top-right-radius: 20px;
+    border-bottom-right-radius: 20px;
+}
+
+
+.illustration-image {
+    display: block;
+    width: 110%; 
+    max-width: none; 
+    height: auto;
+    object-fit: contain;
+    transform: translate(5%, 5%); 
+}
+
+/* Responsif untuk layar kecil */
+@media (max-width: 900px) {
+    .login-container {
+        flex-direction: column;
+        max-width: 500px;
+    }
+
+    .login-form-area,
+    .illustration-area {
+        width: 100%;
+    }
+
+    .login-form-area {
+        padding: 40px 30px;
+    }
+
+    .illustration-area {
+        min-height: 250px; /* Tinggi minimum untuk ilustrasi di mobile */
+    }
+}
