@@ -1,0 +1,155 @@
+/* Tambahkan ini di paling atas file TambahLaporan.css */
+body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 0;
+    background-color: #fff;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+.top-header {
+    background-color: #5d4037; /* Coklat Tua */
+    color: white;
+    padding: 15px 0;
+    width: 100%;
+    box-shadow: 0 2px 5px rgba(71, 61, 61, 0.2);
+}
+
+.header-container {
+    width: 95%;
+    max-width: 1000px;
+    margin: 0 auto;
+}
+
+.top-header h2 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: bold;
+}
+
+/* 2. Layout Utama */
+.main-wrapper {
+    width: 95%;
+    max-width: 1000px;
+    margin: 40px auto;
+    flex: 1; /* Agar footer terdorong ke bawah */
+}
+
+/* 3. Kotak Putih Form */
+.form-card {
+    background-color: #fcfcfc;
+    padding: 40px 50px;
+    border-radius: 4px;
+    /* Garis Hijau di Atas */
+    border-top: 5px solid #aebf83; 
+    box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+}
+
+/* Judul Laporan Baru */
+.form-title h3 {
+    margin: 0;
+    font-size: 20px;
+    text-transform: uppercase;
+    color: #000;
+}
+
+.title-line {
+    border-bottom: 2px solid #e0e0e0;
+    margin-top: 10px;
+    margin-bottom: 30px;
+}
+
+/* Input Styles */
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    display: block;
+    font-size: 14px;
+    margin-bottom: 8px;
+    color: #333;
+}
+
+.star {
+    color: red;
+}
+
+.form-group input, 
+.form-group textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 14px;
+    box-sizing: border-box; /* Agar padding tidak merusak lebar */
+    background-color: #fff;
+    font-family: Arial, sans-serif;
+}
+
+.form-group input:focus, 
+.form-group textarea:focus {
+    outline: none;
+    border-color: #aebf83;
+}
+
+/* 4. Bagian Bawah (Footer Form) */
+.form-footer {
+    display: flex;
+    justify-content: space-between; /* Alamat Kiri, Tombol Kanan */
+    align-items: flex-end; /* Rata Bawah */
+    margin-top: 40px;
+}
+
+/* Teks Alamat */
+.address-note {
+    font-size: 13px;
+    color: #666;
+    line-height: 1.6;
+}
+
+/* Tombol */
+.btn-group {
+    display: flex;
+    gap: 10px;
+}
+
+.btn-create {
+    background-color: #aebf83; /* Hijau Soft */
+    color: white;
+    border: none;
+    padding: 10px 30px;
+    border-radius: 4px;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.btn-create:hover {
+    background-color: #9cb070;
+}
+
+.btn-cancel {
+    background-color: #e0e0e0; /* Abu-abu */
+    color: #757575;
+    text-decoration: none;
+    padding: 10px 30px;
+    border-radius: 4px;
+    font-size: 16px;
+    display: inline-block;
+    text-align: center;
+}
+
+.btn-cancel:hover {
+    background-color: #d5d5d5;
+}
+
+footer {
+    text-align: center;
+    padding: 20px;
+    background-color: #333; 
+    color: #fff;            
+    margin-top: auto;     
+    width: 100%;
+}

@@ -1,49 +1,22 @@
 <?php
-// Wajib ada di setiap halaman yang membutuhkan sesi (termasuk halaman login/dashboard)
-session_start(); 
-
-// --- START PROTEKSI LOGIN ---
-if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== TRUE) {
-    // Jika sesi 'logged_in' tidak ada atau nilainya FALSE, arahkan ke halaman login
-    header("Location: login.html"); 
-    exit(); // Penting untuk menghentikan eksekusi kode selanjutnya
-}
-
-// Opsional: Periksa apakah user memiliki peran yang benar jika sistem Anda menggunakan peran
-// if ($_SESSION['user_role'] != 'admin') {
-//     header("Location: unauthorized.php");
-// //     exit();
-// }
-// --- END PROTEKSI LOGIN ---
-?>
-
-<?php
+session_start();
 include 'koneksi.php';
-require_once('fpdf/fpdf.php');
 
+// Cek apakah user sudah login sebagai Admin (Pak RT)
+$isAdmin = isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === TRUE;
 
-$start_date = $_GET['start_date'] ?? ''; 
-$end_date = $_GET['end_date'] ?? $start_date; 
-$status = $_GET['status'] ?? '';
+// --- LOGIKA MENGHITUNG DASHBOARD ---
+$queryTotal = mysqli_query($koneksi, "SELECT COUNT(*) as total FROM laporan");
+$dataTotal = mysqli_fetch_assoc($queryTotal);
+$totalLaporan = $dataTotal['total'];
 
-// Menambahkan laporan baru
-if (isset($_POST['tambah'])) {
-    $nama = mysqli_real_escape_string($koneksi, $_POST['Nama']);
-    $lokasi = mysqli_real_escape_string($koneksi, $_POST['lokasi']);
-    $deskripsi = mysqli_real_escape_string($koneksi, $_POST['Deskripsi']);
-    $tanggal = date('Y-m-d', strtotime($_POST['Tanggal']));
-    $status = 'Belum'; // Status default
+$queryProses = mysqli_query($koneksi, "SELECT COUNT(*) as total FROM laporan WHERE Status='Sedang'");
+$dataProses = mysqli_fetch_assoc($queryProses);
+$totalProses = $dataProses['total'];
 
-    // Query untuk memasukkan data laporan
-    $query = "INSERT INTO laporan (Nama, Lokasi, Deskripsi, Tanggal, Status) 
-              VALUES ('$nama', '$lokasi', '$deskripsi', '$tanggal', '$status')";
-    
-    if (mysqli_query($koneksi, $query)) {
-        echo "<script>alert('Laporan berhasil ditambahkan!'); window.location.href='index.php';</script>";
-    } else {
-        echo "<script>alert('Gagal menambahkan laporan!'); window.location.href='index.php';</script>";
-    }
-}
+$querySelesai = mysqli_query($koneksi, "SELECT COUNT(*) as total FROM laporan WHERE Status='Selesai'");
+$dataSelesai = mysqli_fetch_assoc($querySelesai);
+$totalSelesai = $dataSelesai['total'];
 ?>
 
 <!DOCTYPE html>
@@ -52,248 +25,179 @@ if (isset($_POST['tambah'])) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sistem Pelaporan Kebersihan</title>
+    <title>Dashboard Laporan Warga</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="styles.css">
 </head>
 
 <body>
+
+    <header class="top-bar">
+        <div class="header-content">
+            <h2>Portal Laporan Warga</h2>
+
+            <?php if ($isAdmin): ?>
+            <a href="logout.php" class="btn-login" style="background:#ffcdd2; color:#c62828;">
+                <i class="fa fa-sign-out-alt"></i> Logout Pak RT
+            </a>
+            <?php else: ?>
+            <a href="login.html" class="btn-login">
+                <i class="fa fa-user"></i> Login Pak RT
+            </a>
+            <?php endif; ?>
+        </div>
+    </header>
+
     <div class="container">
-        <!-- Daftar Laporan Kebersihan -->
-        <section class="report-list">
-            <h2>Daftar Laporan Kebersihan</h2>
-            <button class="btn" id="addReportBtn">Tambah Laporan Baru</button>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Nama Pelapor</th>
-                        <th>Lokasi</th>
-                        <th>Deskripsi</th>
-                        <th>Tanggal</th>
-                        <th>Status</th>
-                        <th>Detail</th>
-                    </tr>
-                </thead>
-                <tbody id="reportTableBody">
-                    <?php
-                    $query = "SELECT * FROM laporan";
-                    $result = mysqli_query($koneksi, $query);
 
-                    while ($row = mysqli_fetch_assoc($result)) {
-                        // Mengambil tanggal dari database
-                        $tanggal = $row['Tanggal'];
+        <div class="dashboard-cards">
+            <a href="tambah_laporan.php" class="card card-blue">
+                <span class="btn-text">Buat Laporan Baru</span>
+                <i class="fa fa-plus-circle icon-action"></i>
+            </a>
 
-                        // Membuat objek DateTime dari format 'YYYY-MM-DD'
-                        $dateObj = DateTime::createFromFormat('Y-m-d', $tanggal);
+            <div class="card card-yellow">
+                <div class="card-left">
+                    <div class="card-title">Laporan Masuk</div>
+                    <span class="count"><?= $totalLaporan ?></span>
+                </div>
+                <i class="fa fa-file-alt icon-right"></i>
+            </div>
 
-                        // Memformat tanggal menjadi 'DD MM YYYY'
-                        $formattedDate = $dateObj ? $dateObj->format('d m Y') : $tanggal; // Jika format salah, tampilkan tanggal asli
+            <div class="card card-orange">
+                <div class="card-left">
+                    <div class="card-title">Laporan di Proses</div>
+                    <span class="count"><?= $totalProses ?></span>
+                </div>
+                <i class="fa fa-sync-alt icon-right"></i>
+            </div>
 
-                        echo "<tr>";
-                        echo "<td>" . htmlspecialchars($row['Nama']) . "</td>";
-                        echo "<td>" . htmlspecialchars($row['Lokasi']) . "</td>";
-                        echo "<td>" . htmlspecialchars($row['Deskripsi']) . "</td>";
-                        echo "<td>" . htmlspecialchars($formattedDate) . "</td>"; // Tampilkan tanggal yang sudah diformat
-                        echo "<td>" . htmlspecialchars($row['Status']) . "</td>";
-                        echo "<td><button class='btn detailBtn' data-id='" . $row['ID'] . "'>Lihat Detail</button></td>";
-                        echo "</tr>";
+            <div class="card card-green">
+                <div class="card-left">
+                    <div class="card-title">Laporan Selesai</div>
+                    <span class="count"><?= $totalSelesai ?></span>
+                </div>
+                <i class="fa fa-check-circle icon-right"></i>
+            </div>
+        </div>
+
+        <div class="filter-bar">
+            <span class="filter-title">Filter Laporan</span>
+            <form method="GET" action="" class="filter-form">
+                <div class="input-group">
+                    <label>Mulai Tanggal :</label>
+                    <input type="date" name="start_date" id="tgl_mulai"
+                        value="<?= isset($_GET['start_date']) ? $_GET['start_date'] : '' ?>">
+                </div>
+                <div class="input-group">
+                    <label>Sampai Tanggal :</label>
+                    <input type="date" name="end_date" id="tgl_selesai"
+                        value="<?= isset($_GET['end_date']) ? $_GET['end_date'] : '' ?>">
+                </div>
+                <div class="input-group">
+                    <label>Status Laporan :</label>
+                    <select id="filter_status" style="padding: 7px; border-radius: 3px; border: none; color: #555;">
+                        <option value="">-- Semua Status --</option>
+                        <option value="Belum">Laporan Masuk (Belum)</option>
+                        <option value="Sedang">Sedang Diproses</option>
+                        <option value="Selesai">Selesai</option>
+                    </select>
+                </div>
+            </form>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 5%;">No</th>
+                    <th style="width: 20%;">Nama Pelapor</th>
+                    <th style="width: 20%;">Lokasi</th>
+                    <th style="width: 30%;">Deskripsi</th>
+                    <th style="width: 15%;">Tanggal</th>
+                    <th style="width: 10%;">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php
+                // Filter Logic (PHP) - Tetap jalan untuk semua
+                $filterQuery = "";
+                if(isset($_GET['start_date']) && isset($_GET['end_date']) && $_GET['start_date'] != ''){
+                    $start = $_GET['start_date'];
+                    $end = $_GET['end_date'];
+                    $filterQuery = "WHERE Tanggal BETWEEN '$start' AND '$end'";
+                }
+
+                $query = "SELECT * FROM laporan $filterQuery ORDER BY Tanggal DESC";
+                $result = mysqli_query($koneksi, $query);
+                $no = 1;
+
+                while ($row = mysqli_fetch_assoc($result)) {
+                    $tanggal = date('d/m/Y', strtotime($row['Tanggal']));
+                    
+                    // --- LOGIKA ICON STATUS ---
+                    $statusIcon = '';
+                    if ($row['Status'] == 'Selesai') {
+                        $statusIcon = '<div class="status-badge bg-green" title="Selesai"><i class="fa-solid fa-check"></i></div>';
+                    } elseif ($row['Status'] == 'Sedang') {
+                        $statusIcon = '<div class="status-badge bg-orange" title="Sedang Proses"><i class="fa-solid fa-sync-alt"></i></div>';
+                    } else {
+                        $statusIcon = '<div class="status-badge bg-yellow" title="Laporan Masuk"><i class="fa-solid fa-file-lines"></i></div>';
                     }
-                    ?>
 
-                </tbody>
-            </table>
-        </section>
+                    echo "<tr>";
+                    echo "<td class='text-center'>{$no}.</td>";
+                    echo "<td>" . htmlspecialchars($row['Nama']) . "</td>";
+                    echo "<td>" . htmlspecialchars($row['Lokasi']) . "</td>";
+                    echo "<td>" . htmlspecialchars($row['Deskripsi']) . "</td>";
+                    echo "<td class='text-center'>{$tanggal}</td>";
+                    
+                    // --- LOGIKA AKSES EDIT ---
+                    echo "<td class='text-center'>";
+                    if ($isAdmin) {
+                        // Jika ADMIN: Bisa diklik untuk edit
+                        echo "<a href='tambah_laporan.php?edit=" . $row['ID'] . "' style='text-decoration:none;'>{$statusIcon}</a>";
+                    } else {
+                        // Jika WARGA: Hanya gambar icon (tidak bisa diklik)
+                        echo $statusIcon;
+                    }
+                    echo "</td>";
+                    
+                    echo "</tr>";
+                    $no++;
+                }
+                ?>
+            </tbody>
+        </table>
 
-        <!-- Tambah Laporan -->
-        <section class="add-report" id="addReportForm" style="display: none;">
-            <h2>Tambah Laporan</h2>
-            <form id="reportForm" method="POST" action="index.php">
-                <label for="reporterName">Nama Pelapor</label>
-                <input type="text" name="Nama" id="reporterName" required>
-
-                <label for="location">Lokasi Kejadian</label>
-                <input type="text" name="lokasi" id="location" required>
-
-                <label for="description">Deskripsi Masalah</label>
-                <textarea id="description" name="Deskripsi" required></textarea>
-
-                <label for="date">Tanggal</label>
-                <input type="date" name="Tanggal" id="date" required>
-
-                <input type="text" name="status" value="Belum" hidden>
-
-                <button type="submit" name="tambah" class="btn">Kirim Laporan</button>
-            </form>
-        </section>
-
-        <!-- Detail Laporan -->
-        <section class="report-details" id="reportDetails" style="display: none;">
-            <h2>Detail Laporan</h2>
-            <form id="detailsForm">
-                <label for="reporterNameDetail">Nama Pelapor</label>
-                <input type="text" id="reporterNameDetail" disabled>
-
-                <label for="locationDetail">Lokasi Kejadian</label>
-                <input type="text" id="locationDetail" disabled>
-
-                <label for="descriptionDetail">Deskripsi Masalah</label>
-                <textarea id="descriptionDetail" disabled></textarea>
-
-                <label for="statusDetail">Status</label>
-                <select id="statusDetail">
-                    <option value="Belum">Belum</option>
-                    <option value="Sedang">Sedang</option>
-                    <option value="Selesai">Selesai</option>
-                </select>
-
-                <label for="dateDetail">Tanggal</label>
-                <input type="date" id="dateDetail" disabled>
-
-                <button type="button" class="btn" id="updateStatusBtn" data-id="">Update Status</button>
-                <button type="button" class="btn" id="deleteReportBtn">Hapus Laporan</button>
-            </form>
-        </section>
-
-        <!-- Laporan Rekap -->
-        <section class="report-summary">
-            <h2>Laporan Rekap</h2>
-            <div class="filter-group">
-                <label for="filterStartDate">Tanggal Awal</label>
-                <input type="date" id="filterStartDate" class="filter-input">
+        <div class="action-area">
+            <div class="address-note">
+                Komplek Pondok Indah Townhouse 1<br>
+                Jln Deplu raya Jakarta Selatan<br>
+                Provinsi DKI Jakarta
             </div>
 
-            <div class="filter-group">
-                <label for="filterEndDate">Tanggal Akhir</label>
-                <input type="date" id="filterEndDate" class="filter-input">
-            </div>
+            <?php if ($isAdmin): ?>
+            <button type="button" onclick="downloadPDF()" class="btn-download">Download PDF</button>
+            <?php endif; ?>
 
-            <div class="filter-group">
-                <label for="filterStatus">Status</label>
-                <select id="filterStatus" class="filter-input">
-                    <option value="">Semua</option>
-                    <option value="Belum">Belum</option>
-                    <option value="Sedang">Sedang</option>
-                    <option value="Selesai">Selesai</option>
-                </select>
-            </div>
+        </div>
 
-            <form method="GET" action="modules/export_pdf.php" target="_blank" style="margin-top: 20px;">
-                <input type="hidden" name="start_date" id="hidden_start_date">
-                <input type="hidden" name="end_date" id="hidden_end_date">
-                <input type="hidden" name="status" id="hidden_status">
-
-                <button type="submit" class="btn btn-danger">
-                    <i class="fa fa-file-pdf-o"></i> Unduh Rekap PDF
-                </button>
-            </form>
-        </section>
     </div>
 
-    <script src="script2.js"></script>
+    <footer>
+        &copy;2025 Komplek Pondok Indah
+    </footer>
 
     <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const detailButtons = document.querySelectorAll('.detailBtn');
-
-        detailButtons.forEach(function(button) {
-            button.addEventListener('click', function() {
-                const reportId = this.getAttribute('data-id');
-                console.log('ID yang dipilih:', reportId); // Debugging untuk memeriksa ID
-
-                if (reportId) {
-                    // Menggunakan fetch untuk mengambil data detail laporan dari server
-                    fetch(`getReportDetails.php?id=${reportId}`)
-                        .then(response => response.json()) // Mengambil data dalam format JSON
-                        .then(data => {
-                            if (data.error) {
-                                alert(data
-                                    .error); // Menampilkan pesan error jika tidak ada data
-                            } else {
-                                document.getElementById('reporterNameDetail').value = data
-                                    .Nama;
-                                document.getElementById('locationDetail').value = data
-                                    .Lokasi;
-                                document.getElementById('descriptionDetail').value = data
-                                    .Deskripsi;
-                                document.getElementById('statusDetail').value = data.Status;
-                                document.getElementById('dateDetail').value = data.Tanggal;
-
-                                // Menampilkan form detail setelah data dimuat
-                                document.getElementById('reportDetails').style.display =
-                                    'block';
-                            }
-                        })
-                        .catch(error => console.error('Error fetching report details:',
-                            error)); // Debugging untuk menangani error
-                } else {
-                    alert('ID laporan tidak ditemukan!');
-                }
-            });
-        });
-
-        // Event listener untuk tombol Update Status
-        document.getElementById('updateStatusBtn').addEventListener('click', function() {
-            const status = document.getElementById('statusDetail').value;
-            const reportId = document.querySelector('.detailBtn').getAttribute('data-id');
-
-        });
-
-        // Event listener untuk tombol Hapus Laporan
-        document.getElementById('deleteReportBtn').addEventListener('click', function() {
-            const reportId = document.querySelector('.detailBtn').getAttribute('data-id');
-
-            fetch(`deleteReport.php?id=${reportId}`, {
-                    method: 'GET'
-                })
-                .then(response => response.json())
-                .then(data => {
-                    if (data.success) {
-                        alert('Laporan berhasil dihapus!');
-                        location.reload();
-                    } else {
-                        alert('Gagal menghapus laporan!');
-                    }
-                })
-                .catch(error => console.error('Error deleting report:', error));
-        });
-    });
-
-    document.addEventListener('DOMContentLoaded', function() {
-        // 1. Dapatkan elemen Form dan Input Filter
-        const downloadForm = document.querySelector('form[action="modules/export_pdf.php"]');
-        const filterStartDateInput = document.getElementById('filterStartDate'); // ID dari input Tanggal Awal
-        const filterEndDateInput = document.getElementById('filterEndDate'); // ID dari input Tanggal Akhir
-        const filterStatusSelect = document.getElementById('filterStatus');
-
-        // 2. Dapatkan elemen Input Hidden (yang memiliki atribut name yang dikirim ke PHP)
-        const hiddenStartDate = document.getElementById('hidden_start_date');
-        const hiddenEndDate = document.getElementById('hidden_end_date');
-        const hiddenStatus = document.getElementById('hidden_status');
-
-        // 3. Tambahkan Event Listener pada saat form disubmit
-        if (downloadForm) {
-            downloadForm.addEventListener('submit', function(e) {
-                // Salin nilai Tanggal Awal
-                hiddenStartDate.value = filterStartDateInput.value;
-
-                // Salin nilai Tanggal Akhir
-                hiddenEndDate.value = filterEndDateInput.value;
-
-                // Salin nilai Status
-                hiddenStatus.value = filterStatusSelect.value;
-
-                // Opsional: Cek di console apakah nilai sudah tersalin sebelum disubmit
-                console.log('Start Date:', hiddenStartDate.value);
-                console.log('End Date:', hiddenEndDate.value);
-                console.log('Status:', hiddenStatus.value);
-
-                // Form akan otomatis disubmit
-            });
-        } else {
-            console.error("Formulir dengan action 'modules/export_pdf.php' tidak ditemukan.");
-        }
-    });
+    function downloadPDF() {
+        var tglAwal = document.getElementById('tgl_mulai').value;
+        var tglAkhir = document.getElementById('tgl_selesai').value;
+        var statusLaporan = document.getElementById('filter_status').value;
+        var url = "modules/export_pdf.php?start_date=" + tglAwal + "&end_date=" + tglAkhir + "&status=" + statusLaporan;
+        window.open(url, '_blank');
+    }
     </script>
-    <a href="logout.php" class="btn logout-btn">Logout</a>
+
 </body>
 
 </html>
