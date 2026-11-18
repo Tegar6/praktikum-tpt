@@ -1,22 +1,21 @@
 <?php
 session_start();
 include 'koneksi.php';
+require_once 'prioritas.php';
 
 // Cek apakah user sudah login sebagai Admin (Pak RT)
 $isAdmin = isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === TRUE;
 
 // --- LOGIKA MENGHITUNG DASHBOARD ---
-$queryTotal = mysqli_query($koneksi, "SELECT COUNT(*) as total FROM laporan");
-$dataTotal = mysqli_fetch_assoc($queryTotal);
-$totalLaporan = $dataTotal['total'];
+$totalLaporan = (int)$pdo->query("SELECT COUNT(*) FROM laporan")->fetchColumn();
+$totalProses  = (int)$pdo->query("SELECT COUNT(*) FROM laporan WHERE status = 'Sedang'")->fetchColumn();
+$totalSelesai = (int)$pdo->query("SELECT COUNT(*) FROM laporan WHERE status = 'Selesai'")->fetchColumn();
 
-$queryProses = mysqli_query($koneksi, "SELECT COUNT(*) as total FROM laporan WHERE Status='Sedang'");
-$dataProses = mysqli_fetch_assoc($queryProses);
-$totalProses = $dataProses['total'];
-
-$querySelesai = mysqli_query($koneksi, "SELECT COUNT(*) as total FROM laporan WHERE Status='Selesai'");
-$dataSelesai = mysqli_fetch_assoc($querySelesai);
-$totalSelesai = $dataSelesai['total'];
+// --- FILTER TANGGAL (divalidasi) DAN DATA LAPORAN TERURUT PRIORITAS ---
+$pola    = '/^\d{4}-\d{2}-\d{2}$/';
+$mulai   = (isset($_GET['start_date']) && preg_match($pola, $_GET['start_date'])) ? $_GET['start_date'] : '';
+$selesai = (isset($_GET['end_date'])   && preg_match($pola, $_GET['end_date']))   ? $_GET['end_date']   : '';
+$daftar  = ambil_laporan_terurut($pdo, $mulai, $selesai);
 ?>
 
 <!DOCTYPE html>
@@ -28,6 +27,15 @@ $totalSelesai = $dataSelesai['total'];
     <title>Dashboard Laporan Warga</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="styles.css">
+    <?php if ($isAdmin): ?>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <?php endif; ?>
+    <style>
+        .level { display:inline-block; padding:3px 8px; border-radius:10px; font-size:12px; color:#fff; }
+        .level-Darurat { background:#b00020; } .level-Tinggi { background:#e65100; }
+        .level-Sedang { background:#f9a825; color:#333; } .level-Rendah { background:#2e7d32; }
+    </style>
 </head>
 
 <body>
@@ -87,12 +95,12 @@ $totalSelesai = $dataSelesai['total'];
                 <div class="input-group">
                     <label>Mulai Tanggal :</label>
                     <input type="date" name="start_date" id="tgl_mulai"
-                        value="<?= isset($_GET['start_date']) ? $_GET['start_date'] : '' ?>">
+                        value="<?= e($mulai) ?>">
                 </div>
                 <div class="input-group">
                     <label>Sampai Tanggal :</label>
                     <input type="date" name="end_date" id="tgl_selesai"
-                        value="<?= isset($_GET['end_date']) ? $_GET['end_date'] : '' ?>">
+                        value="<?= e($selesai) ?>">
                 </div>
                 <div class="input-group">
                     <label>Status Laporan :</label>
@@ -110,35 +118,24 @@ $totalSelesai = $dataSelesai['total'];
             <thead>
                 <tr>
                     <th style="width: 5%;">No</th>
-                    <th style="width: 20%;">Nama Pelapor</th>
-                    <th style="width: 20%;">Lokasi</th>
-                    <th style="width: 30%;">Deskripsi</th>
-                    <th style="width: 15%;">Tanggal</th>
+                    <th style="width: 17%;">Nama Pelapor</th>
+                    <th style="width: 17%;">Lokasi</th>
+                    <th style="width: 27%;">Deskripsi</th>
+                    <th style="width: 12%;">Tanggal</th>
+                    <th style="width: 12%;">Prioritas</th>
                     <th style="width: 10%;">Status</th>
                 </tr>
             </thead>
             <tbody>
                 <?php
-                // Filter Logic (PHP) - Tetap jalan untuk semua
-                $filterQuery = "";
-                if(isset($_GET['start_date']) && isset($_GET['end_date']) && $_GET['start_date'] != ''){
-                    $start = $_GET['start_date'];
-                    $end = $_GET['end_date'];
-                    $filterQuery = "WHERE Tanggal BETWEEN '$start' AND '$end'";
-                }
-
-                $query = "SELECT * FROM laporan $filterQuery ORDER BY Tanggal DESC";
-                $result = mysqli_query($koneksi, $query);
                 $no = 1;
+                foreach ($daftar as $row) {
+                    $tanggal = date('d/m/Y', strtotime($row['tanggal']));
 
-                while ($row = mysqli_fetch_assoc($result)) {
-                    $tanggal = date('d/m/Y', strtotime($row['Tanggal']));
-                    
                     // --- LOGIKA ICON STATUS ---
-                    $statusIcon = '';
-                    if ($row['Status'] == 'Selesai') {
+                    if ($row['status'] == 'Selesai') {
                         $statusIcon = '<div class="status-badge bg-green" title="Selesai"><i class="fa-solid fa-check"></i></div>';
-                    } elseif ($row['Status'] == 'Sedang') {
+                    } elseif ($row['status'] == 'Sedang') {
                         $statusIcon = '<div class="status-badge bg-orange" title="Sedang Proses"><i class="fa-solid fa-sync-alt"></i></div>';
                     } else {
                         $statusIcon = '<div class="status-badge bg-yellow" title="Laporan Masuk"><i class="fa-solid fa-file-lines"></i></div>';
@@ -146,22 +143,29 @@ $totalSelesai = $dataSelesai['total'];
 
                     echo "<tr>";
                     echo "<td class='text-center'>{$no}.</td>";
-                    echo "<td>" . htmlspecialchars($row['Nama']) . "</td>";
-                    echo "<td>" . htmlspecialchars($row['Lokasi']) . "</td>";
-                    echo "<td>" . htmlspecialchars($row['Deskripsi']) . "</td>";
+                    echo "<td>" . e($row['nama']) . "</td>";
+                    echo "<td>" . e($row['lokasi']) . "</td>";
+                    echo "<td>" . e($row['deskripsi']) . "</td>";
                     echo "<td class='text-center'>{$tanggal}</td>";
-                    
+
+                    // --- KOLOM PRIORITAS ---
+                    echo "<td class='text-center'>";
+                    if ($row['status'] == 'Selesai') {
+                        echo "-";
+                    } else {
+                        echo "<span class='level level-" . e($row['level']) . "'>" . e($row['level']) . "</span>";
+                    }
+                    echo "</td>";
+
                     // --- LOGIKA AKSES EDIT ---
                     echo "<td class='text-center'>";
                     if ($isAdmin) {
-                        // Jika ADMIN: Bisa diklik untuk edit
-                        echo "<a href='tambah_laporan.php?edit=" . $row['ID'] . "' style='text-decoration:none;'>{$statusIcon}</a>";
+                        echo "<a href='tambah_laporan.php?edit=" . (int)$row['id'] . "' style='text-decoration:none;'>{$statusIcon}</a>";
                     } else {
-                        // Jika WARGA: Hanya gambar icon (tidak bisa diklik)
                         echo $statusIcon;
                     }
                     echo "</td>";
-                    
+
                     echo "</tr>";
                     $no++;
                 }
@@ -182,11 +186,47 @@ $totalSelesai = $dataSelesai['total'];
 
         </div>
 
+        <?php if ($isAdmin): ?>
+        <h3 style="margin-top:30px;">Peta Sebaran Laporan Aktif</h3>
+        <div id="peta" style="height:380px; border:1px solid #ccc;"></div>
+        <?php endif; ?>
+
     </div>
 
     <footer>
         &copy;2025 Komplek Pondok Indah
     </footer>
+
+    <?php if ($isAdmin): ?>
+    <script>
+        var peta = L.map('peta').setView([-6.2655, 106.7830], 16);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(peta);
+
+        <?php
+        $titik = [];
+        foreach ($daftar as $d) {
+            if ($d['status'] !== 'Selesai' && $d['latitude'] !== null && $d['longitude'] !== null) {
+                $titik[] = ['lat' => (float)$d['latitude'], 'lng' => (float)$d['longitude'],
+                            'level' => $d['level'], 'ringkas' => e(mb_substr($d['deskripsi'], 0, 80))];
+            }
+        }
+        ?>
+        var data  = <?= json_encode($titik, JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+        var warna = {Darurat: '#b00020', Tinggi: '#e65100', Sedang: '#f9a825', Rendah: '#2e7d32'};
+        var titik = [];
+        data.forEach(function (d) {
+            L.circleMarker([d.lat, d.lng], {radius: 8, color: warna[d.level], fillOpacity: 0.8})
+             .addTo(peta).bindPopup('<b>' + d.level + '</b><br>' + d.ringkas);
+            titik.push([d.lat, d.lng]);
+        });
+        // Peta otomatis menyesuaikan agar seluruh penanda terlihat
+        if (titik.length > 0) {
+            peta.fitBounds(titik, {padding: [40, 40], maxZoom: 17});
+        }
+    </script>
+    <?php endif; ?>
 
     <script>
     function downloadPDF() {

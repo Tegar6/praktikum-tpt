@@ -1,0 +1,14 @@
+PETUNJUK PEMASANGAN (PHP + PostgreSQL/Supabase)
+
+1. Supabase: buat proyek, lalu buka SQL Editor > New query, tempel isi skema_supabase.sql > Run.
+2. Supabase: klik tombol Connect > Session pooler. Salin host, port 5432, dan user (postgres.[PROJECT-REF]).
+   Isi ke koneksi.php (DB_HOST, DB_USER, DB_PASS). Jangan unggah koneksi.php ke repositori publik.
+3. XAMPP: buka C:\xampp\php\php.ini, pastikan baris berikut TANPA tanda titik koma di depannya:
+      extension=pdo_pgsql
+      extension=pgsql
+   Lalu Stop dan Start Apache. (MySQL di XAMPP tidak lagi diperlukan.)
+4. Timpa berkas proyek dengan isi folder ini (koneksi.php, prioritas.php, tambah_laporan.php, index.php,
+   handle_login.php, register_handler.php, hapus_laporan.php, login.html, modules/export_pdf.php).
+5. Hapus berkas lama yang memakai MySQL dan tidak terpakai: updateReportStatus.php, deleteReport.php,
+   getReportDetails.php, scripts.js, script2.js, tambah.php.
+6. Buka http://localhost:8080/DataLaporan/signup.html untuk membuat akun Pak RT, lalu login.

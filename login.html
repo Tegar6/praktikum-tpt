@@ -43,5 +43,11 @@
                 >
         </div>
     </div>
+    <script>
+        // Tampilkan pesan bila login gagal (handle_login.php mengarahkan dengan ?error=invalid_credentials)
+        if (new URLSearchParams(window.location.search).get('error') === 'invalid_credentials') {
+            alert('Email atau password salah!');
+        }
+    </script>
 </body>
 </html>

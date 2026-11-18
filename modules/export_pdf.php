@@ -1,4 +1,10 @@
 <?php
+session_start();
+if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== TRUE) {
+    http_response_code(403);
+    exit('Akses ditolak.');
+}
+
 // ====================================================================
 // 1. INISIALISASI DAN KONFIGURASI
 // ====================================================================
@@ -9,7 +15,7 @@ require_once('../fpdf/fpdf.php');
 
 // --- B. Koneksi Database ---
 // File ini harus mendefinisikan variabel koneksi database Anda, misalnya $koneksi.
-include('../koneksi.php'); 
+include('../koneksi.php');   // mendefinisikan $pdo 
 
 // --- C. Ambil Parameter Filter dari URL (GET) ---
 $start_date = $_GET['start_date'] ?? '';
@@ -26,59 +32,39 @@ $valid_end = !empty($end_date);
 // 2. PEMROSESAN DATA (QUERY DATABASE)
 // ====================================================================
 
-// Query disesuaikan dengan kolom Anda: ID, Nama, Lokasi, Deskripsi, Tanggal, Status
-$sql = "SELECT ID, Nama, Lokasi, Deskripsi, Tanggal, Status 
-        FROM laporan 
-        WHERE 1=1"; 
+// Query: id, nama, lokasi, deskripsi, tanggal, status
+$sql = "SELECT id, nama, lokasi, deskripsi, tanggal, status
+        FROM laporan
+        WHERE 1=1";
 $params = [];
-$types = '';
 
 // 1. Filter Status
-// Tambahkan filter jika status TIDAK kosong (tidak memilih "Semua")
 if (!empty($status)) {
-    $sql .= " AND Status = ?";
-    $types .= 's';
-    $params[] = $status;
+    $sql .= " AND status = :status";
+    $params[':status'] = $status;
 }
 
 // 2. Filter Tanggal
 if ($valid_start && $valid_end) {
-    // KASUS A: Kedua tanggal diisi (Menggunakan BETWEEN)
-    $sql .= " AND Tanggal BETWEEN ? AND ?";
-    $types .= 'ss';
-    $params[] = $start_date;
-    $params[] = $end_date;
+    $sql .= " AND tanggal BETWEEN :mulai AND :selesai";
+    $params[':mulai'] = $start_date;
+    $params[':selesai'] = $end_date;
 } else if ($valid_start) {
-    // KASUS B: Hanya Tanggal Awal yang diisi (Cari pada tanggal itu saja)
-    $sql .= " AND Tanggal = ?";
-    $types .= 's';
-    $params[] = $start_date;
+    $sql .= " AND tanggal = :mulai";
+    $params[':mulai'] = $start_date;
 } else if ($valid_end) {
-    // KASUS C: Hanya Tanggal Akhir yang diisi (Cari pada tanggal itu saja)
-    $sql .= " AND Tanggal = ?";
-    $types .= 's';
-    $params[] = $end_date;
+    $sql .= " AND tanggal = :selesai";
+    $params[':selesai'] = $end_date;
 }
-// Jika kedua tanggal kosong, tidak ada filter tanggal yang ditambahkan.
 
-$sql .= " ORDER BY Tanggal DESC";
+$sql .= " ORDER BY tanggal DESC";
 
-// Menggunakan Prepared Statements
-$stmt = mysqli_prepare($koneksi, $sql);
-
-if ($stmt) {
-    if (!empty($params)) {
-        // Fungsi call_user_func_array digunakan untuk bind_param dengan array dinamis
-        mysqli_stmt_bind_param($stmt, $types, ...$params); 
-    }
-    
-    mysqli_stmt_execute($stmt);
-    $result = mysqli_stmt_get_result($stmt);
-    $data_laporan = mysqli_fetch_all($result, MYSQLI_ASSOC);
-    mysqli_stmt_close($stmt);
-} else {
+try {
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    $data_laporan = $stmt->fetchAll();
+} catch (PDOException $ex) {
     $data_laporan = [];
-    // echo "Query Error: " . mysqli_error($koneksi); // Untuk debugging jika diperlukan
 }
 
 // ====================================================================
@@ -128,15 +114,15 @@ $pdf->SetFont('Arial', '', 10);
 
 if (!empty($data_laporan)) {
     foreach ($data_laporan as $row) {
-        $pdf->Cell($lebar_kolom[0], 6, $row['ID'], 1, 0, 'C');
-        $pdf->Cell($lebar_kolom[1], 6, $row['Nama'], 1, 0); 
-        $pdf->Cell($lebar_kolom[2], 6, $row['Lokasi'], 1, 0); 
+        $pdf->Cell($lebar_kolom[0], 6, $row['id'], 1, 0, 'C');
+        $pdf->Cell($lebar_kolom[1], 6, $row['nama'], 1, 0); 
+        $pdf->Cell($lebar_kolom[2], 6, $row['lokasi'], 1, 0); 
         
-        $deskripsi_display = substr($row['Deskripsi'], 0, 40) . (strlen($row['Deskripsi']) > 40 ? '...' : '');
+        $deskripsi_display = substr($row['deskripsi'], 0, 40) . (strlen($row['deskripsi']) > 40 ? '...' : '');
         $pdf->Cell($lebar_kolom[3], 6, $deskripsi_display, 1, 0); 
         
-        $pdf->Cell($lebar_kolom[4], 6, $row['Tanggal'], 1, 0, 'C');
-        $pdf->Cell($lebar_kolom[5], 6, $row['Status'], 1, 1, 'C'); 
+        $pdf->Cell($lebar_kolom[4], 6, $row['tanggal'], 1, 0, 'C');
+        $pdf->Cell($lebar_kolom[5], 6, $row['status'], 1, 1, 'C'); 
     }
 } else {
     // Tampilkan pesan jika tidak ada data
@@ -151,6 +137,5 @@ if (!empty($data_laporan)) {
 $filename = "Rekap_Laporan_" . date('Ymd_His') . ".pdf";
 $pdf->Output('D', $filename); 
 
-mysqli_close($koneksi);
 
 ?>
